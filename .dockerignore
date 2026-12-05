@@ -1,0 +1,9 @@
+node_modules
+data
+.pipeline
+submission
+sessions
+*.zip
+.git
+.env
+.env.*

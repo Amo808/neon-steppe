@@ -1,0 +1,12 @@
+{"ts":"2026-12-04T19:58:45.893Z","runId":1,"taskId":1,"role":"developer","model":"claude-opus-5-5","turns":25,"costUsd":0.9666736000000001,"durationMs":136503,"sessionId":"87670526-103f-4a8c-84c6-8eeec03fd65e"}
+{"ts":"2026-12-04T19:59:26.209Z","runId":1,"taskId":1,"role":"reviewer","model":"claude-opus-5-5","turns":14,"costUsd":0.4393394,"durationMs":40031,"sessionId":"d35cdf35-3f8d-42c7-96c6-8722e9a27cd9"}
+{"ts":"2026-12-05T08:24:08.018Z","runId":2,"taskId":1,"role":"developer","model":"claude-opus-5-5","turns":46,"costUsd":1.5385205999999998,"durationMs":258099,"sessionId":"95241561-e143-4b07-bcbf-fb615090b4d8"}
+{"ts":"2026-12-05T08:24:49.153Z","runId":2,"taskId":1,"role":"reviewer","model":"claude-opus-5-5","turns":7,"costUsd":0.5077596,"durationMs":31087,"sessionId":"109023ae-deeb-4875-bd45-62295dc53a71"}
+{"ts":"2026-12-05T08:31:43.792Z","runId":3,"taskId":1,"role":"developer","model":"claude-opus-5-5","turns":62,"costUsd":1.9384276000000005,"durationMs":336031,"sessionId":"b0fd976c-446a-4442-bd1d-6ec1753d58d1"}
+{"ts":"2026-12-05T08:32:31.722Z","runId":3,"taskId":1,"role":"reviewer","model":"claude-opus-5-5","turns":7,"costUsd":0.4460166,"durationMs":38050,"sessionId":"532c15c5-d911-4896-b3dd-a14e41260301"}
+{"ts":"2026-12-05T08:36:02.184Z","runId":4,"taskId":2,"role":"developer","model":"claude-opus-5-5","turns":18,"costUsd":0.7890634000000001,"durationMs":136260,"sessionId":"9a8fc4e8-d530-4b86-a12b-2702b68ece86"}
+{"ts":"2026-12-05T08:36:47.062Z","runId":4,"taskId":2,"role":"reviewer","model":"claude-opus-5-5","turns":9,"costUsd":0.38167139999999994,"durationMs":34614,"sessionId":"77194473-b6ed-4433-b265-19d1ec5fd65a"}
+{"ts":"2026-12-05T08:42:18.035Z","runId":5,"taskId":3,"role":"developer","model":"claude-opus-5-5","turns":37,"costUsd":1.1548196,"durationMs":182071,"sessionId":"2990a063-79be-4d1b-99a3-7151e524cf2c"}
+{"ts":"2026-12-05T08:42:58.893Z","runId":5,"taskId":3,"role":"reviewer","model":"claude-opus-5-5","turns":7,"costUsd":0.3536998,"durationMs":30353,"sessionId":"bba1e3ae-fcf0-4598-a858-810550ff3a09"}
+{"ts":"2026-12-05T09:50:18.888Z","runId":6,"taskId":4,"role":"developer","model":"claude-opus-5-5","turns":10,"costUsd":0.3369938,"durationMs":75579,"sessionId":"c7002780-8c61-4e4b-8bc9-2d040fc85564"}
+{"ts":"2026-12-05T09:50:52.692Z","runId":6,"taskId":4,"role":"reviewer","model":"claude-opus-5-5","turns":5,"costUsd":0.2565134,"durationMs":20634,"sessionId":"53dc07ed-4ec2-436b-82f6-773f758ea9c7"}

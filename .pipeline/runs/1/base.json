@@ -1,0 +1,16 @@
+{
+  "CLAUDE.md": "[удалено: секрет]",
+  "index.html": "[удалено: секрет]",
+  "package.json": "[удалено: секрет]",
+  "src/config.js": "[удалено: секрет]",
+  "src/input.js": "[удалено: секрет]",
+  "src/main.js": "[удалено: секрет]",
+  "src/meta.js": "[удалено: секрет]",
+  "src/render.js": "[удалено: секрет]",
+  "src/sim.js": "[удалено: секрет]",
+  "src/storage.js": "[удалено: секрет]",
+  "src/track.js": "[удалено: секрет]",
+  "tests/contract/autopilot.mjs": "[удалено: секрет]",
+  "tests/contract/sim.test.mjs": "[удалено: секрет]",
+  "tests/sim-extra.test.mjs": "[удалено: секрет]"
+}

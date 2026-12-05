@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Неоновая степь: радио</title>
+<link rel="stylesheet" href="./src/art/ui.css">
+<style>
+  html, body { margin: 0; min-height: 100%; background: #07061a; color: #efe6f2; font: 15px system-ui, sans-serif; }
+  main { max-width: 560px; margin: 40px auto; padding: 0 16px; }
+  .station { font-size: 28px; color: #2de2e6; letter-spacing: .04em; margin: 8px 0 4px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0; align-items: center; }
+  button { padding: 10px 16px; border-radius: 8px; border: 1px solid #2de2e6; background: #120f2a; color: #efe6f2; cursor: pointer; font: inherit; }
+  button:hover { background: #1c1840; }
+  input[type=range] { width: 220px; accent-color: #ffb347; }
+  .muted { color: rgba(239,230,242,.55); font-size: 13px; }
+  pre { background: #0e0b22; padding: 12px; border-radius: 8px; font-size: 12px; overflow: auto; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<main>
+  <div class="muted">Радио в машине</div>
+  <div class="station" id="station">—</div>
+  <div class="muted" id="status">не запущено</div>
+  <div class="row">
+    <button id="start">Старт</button>
+    <button id="stop">Стоп</button>
+    <button id="mute">Выкл звук</button>
+  </div>
+  <div class="row">
+    <label for="noise">Помехи</label>
+    <input id="noise" type="range" min="0" max="1" step="0.01" value="0.3">
+    <span id="noiseVal">0.30</span>
+  </div>
+  <div class="row">
+    <button id="offline">Офлайн-проверка 10 с</button>
+  </div>
+  <pre id="report" hidden></pre>
+</main>
+<script type="module">
+import { createRadio, renderRadioOffline } from './src/radio.js';
+
+const radio = createRadio();
+window.radio = radio;
+const $ = (id) => document.getElementById(id);
+$('station').textContent = radio.station;
+
+const sync = () => {
+  $('mute').textContent = radio.muted ? 'Вкл звук' : 'Выкл звук';
+  const ctx = radio._ctx;
+  $('status').textContent = ctx ? `AudioContext: ${ctx.state} · в эфире: ${radio._segment}${radio.muted ? ' · звук выключен' : ''}` : 'не запущено';
+};
+$('start').onclick = () => { radio.start(); sync(); };
+$('stop').onclick = () => { radio.stop(); sync(); };
+$('mute').onclick = () => { radio.toggleMuted(); sync(); };
+$('noise').oninput = (e) => { radio.setIntensity(+e.target.value); $('noiseVal').textContent = (+e.target.value).toFixed(2); };
+setInterval(sync, 500);
+sync();
+
+// Офлайн-рендер и замеры: RMS по кускам 0.5 с, пик, отдельно музыка и помехи.
+const stats = (buf, from = 0, to = buf.duration) => {
+  const d = buf.getChannelData(0), sr = buf.sampleRate;
+  let s = 0, p = 0;
+  const a = Math.floor(from * sr), b = Math.min(d.length, Math.floor(to * sr));
+  for (let i = a; i < b; i++) { s += d[i] * d[i]; if (Math.abs(d[i]) > p) p = Math.abs(d[i]); }
+  return { rms: Math.sqrt(s / Math.max(1, b - a)), peak: p };
+};
+const db = (x) => (x > 0 ? (20 * Math.log10(x)).toFixed(1) : '-inf');
+
+async function offlineCheck() {
+  const fadeEv = [{ type: 'fade', at: 5, dur: 2 }, { type: 'retune', at: 8.5 }];
+  const full = await renderRadioOffline({ seconds: 10, events: fadeEv });
+  const music = await renderRadioOffline({ seconds: 10, noise: false });
+  const noise = await renderRadioOffline({ seconds: 10, music: false });
+  const unity = await renderRadioOffline({ seconds: 10, db: 0, events: fadeEv, intensity: 1 });
+  const musicFade = await renderRadioOffline({ seconds: 10, noise: false, events: [{ type: 'fade', at: 5, dur: 2 }] });
+  const voice = await renderRadioOffline({ seconds: 10, noise: false, startWith: 'announcer' });
+  const chunks = [];
+  for (let t = 0; t < 10; t += 0.5) chunks.push(stats(full, t, t + 0.5).rms);
+  const res = {
+    full: { ...stats(full), chunksDb: chunks.map(db) },
+    musicOnly: stats(music),
+    noiseOnly: stats(noise),
+    unityGainIntensity1: stats(unity),
+    fadeWindow_5_5to6_5: stats(full, 5.7, 6.3),
+    beforeFade_3to5: stats(full, 3, 5),
+    musicNoFade_5_7to6_3: stats(music, 5.7, 6.3),
+    musicInFade_5_7to6_3: stats(musicFade, 5.7, 6.3),
+    announcerFirst_0to4: stats(voice, 0, 4),
+  };
+  return res;
+}
+window.offlineCheck = offlineCheck;
+$('offline').onclick = async () => {
+  const r = await offlineCheck();
+  const lines = [
+    `всё вместе: RMS ${db(r.full.rms)} dBFS, пик ${r.full.peak.toFixed(3)}`,
+    `только музыка: RMS ${db(r.musicOnly.rms)}, только помехи: RMS ${db(r.noiseOnly.rms)}`,
+    `без -18 dB и помехи на максимум: пик ${r.unityGainIntensity1.peak.toFixed(3)}`,
+    `провал волны 5–7 с: RMS ${db(r.fadeWindow_5_5to6_5.rms)} против ${db(r.beforeFade_3to5.rms)} до него`,
+    `музыка в провале: ${db(r.musicInFade_5_7to6_3.rms)} против ${db(r.musicNoFade_5_7to6_3.rms)} без провала`,
+    `диктор: RMS ${db(r.announcerFirst_0to4.rms)}`,
+    `по 0.5 с: ${r.full.chunksDb.join(' ')}`,
+  ];
+  $('report').hidden = false;
+  $('report').textContent = lines.join('\n');
+};
+</script>
+</body>
+</html>

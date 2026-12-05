@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(spec/**)",
+      "Edit(tests/contract/**)",
+      "Edit(game/tests/contract/**)",
+      "Edit(pipeline/prompts/**)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)"
+    ]
+  }
+}

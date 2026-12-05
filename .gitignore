@@ -1,0 +1,5 @@
+node_modules
+data
+.pipeline/runs/*/game
+.pipeline/backups
+scripts/redact.local.json

@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0e0814">
+<title>Неоновая степь</title>
+<style>
+  /* Раскладка. Цвета, шрифт, карточки и кнопки задаёт src/art/ui.css (подключён ниже). */
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #07061a; color: #efe6f2;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  .screen {
+    position: fixed; inset: 0; display: none;
+    align-items: center; justify-content: center;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+    overflow: hidden; z-index: 3;
+  }
+  .screen.active { display: flex; }
+  .panel { max-height: 100%; overflow: auto; }
+  /* на старте карточка справа: слева видна машина с юртой */
+  @media (min-width: 760px) {
+    #screen-start {
+      justify-content: flex-end; padding-right: max(5vw, 24px);
+      background: linear-gradient(90deg, rgba(10,5,16,0) 30%, rgba(10,5,16,.7) 62%);
+      backdrop-filter: none;
+    }
+  }
+  .eyebrow { margin: 0 0 6px; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--ui-accent, #2de2e6); }
+  .controls { margin: 12px 0 4px; }
+  .row { display: flex; justify-content: center; flex-wrap: wrap; }
+  .back {
+    position: fixed; top: max(12px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left));
+    text-decoration: none; font-size: 15px; z-index: 5; min-height: 44px; display: inline-flex; align-items: center;
+  }
+
+  .stats { display: grid; grid-template-columns: 1fr auto; text-align: left; margin: 12px auto 0; }
+  .stats b { text-align: right; }
+  .reason { font-size: clamp(26px, 5vw, 36px); font-weight: 700; margin: 2px 0 4px; }
+  .note { margin: 0 0 4px; color: var(--ui-dim, #a596ad); font-size: 15px; }
+  .record {
+    display: inline-block; margin: 4px 0 2px; padding: 3px 10px; border-radius: 3px;
+    border: 1px solid rgba(255,179,71,.5); color: var(--ui-warm, #ffb347);
+    font-size: 13px; letter-spacing: .12em; text-transform: uppercase;
+  }
+  .record[hidden] { display: none; }
+
+  .money { margin-bottom: 8px; }
+  .upg { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; padding: 10px 0; text-align: left; }
+  .upg .hint { color: var(--ui-dim, #a596ad); font-size: 13px; margin-top: 2px; }
+  .dots { display: inline-flex; gap: 4px; margin-top: 6px; }
+  .price { min-width: 74px; text-align: right; }
+  .price.max { color: var(--ui-dim, #a596ad); }
+  button:disabled { opacity: .38; cursor: default; }
+
+  .pad {
+    position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); display: none;
+    flex-direction: column; gap: 6px; align-items: center; justify-content: center;
+    width: clamp(104px, 20vw, 160px); height: clamp(84px, 28vh, 140px); padding: 0;
+    font-size: 15px; font-weight: 700; color: rgba(239,230,242,.92);
+    touch-action: none; user-select: none; z-index: 4;
+  }
+  .pad svg { width: 30px; height: 30px; pointer-events: none; }
+  .pad span { pointer-events: none; }
+  #brake-btn { left: max(14px, env(safe-area-inset-left)); }
+  #gas-btn { right: max(14px, env(safe-area-inset-right)); }
+  #brake-btn svg { color: #ff3d6e; }
+  #gas-btn svg { color: #2de2e6; }
+  @media (pointer: coarse), (max-width: 899px) {
+    body.screen-run .pad { display: flex; }
+  }
+  /* в прыжке кнопки вращают корпус: другая подпись и дуговая стрелка */
+  .pad .air { display: none; }
+  body.airborne .pad .air { display: block; }
+  body.airborne .pad .ground { display: none; }
+  body.airborne .pad span.air { font-size: 14px; letter-spacing: .06em; }
+  body.airborne .pad { border-style: dashed; }
+
+  #radio-btn { position: fixed; top: max(64px, calc(env(safe-area-inset-top) + 56px)); left: 50%; transform: translateX(-50%); z-index: 4;
+    display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 12px; border-radius: 18px;
+    background: rgba(14,8,20,.7); border: 1px solid rgba(45,226,230,.5); color: #e3d8e8; font-size: 13px; letter-spacing: .04em; }
+  #radio-btn svg { width: 18px; height: 18px; color: #2de2e6; }
+  #radio-btn kbd { font-size: 11px; opacity: .7; }
+  #radio-btn.off { border-color: rgba(255,255,255,.18); color: #a596ad; }
+  #radio-btn.off svg { color: #a596ad; }
+  @media (pointer: coarse) { #radio-btn kbd { display: none; } }
+
+  /* аркан: по центру; на компьютере тоже виден, пока рядом точка или машина висит */
+  #arkan-btn { left: 50%; transform: translateX(-50%); width: clamp(96px, 16vw, 130px); height: clamp(64px, 18vh, 96px); opacity: .45; }
+  #arkan-btn svg { color: #2de2e6; }
+  #arkan-btn .hold { display: none; }
+  body.rope-ready #arkan-btn { opacity: 1; border-color: #2de2e6; box-shadow: 0 0 18px rgba(45,226,230,.45); }
+  body.roped #arkan-btn { opacity: 1; border-color: #ffb347; }
+  body.roped #arkan-btn svg { color: #ffb347; }
+  body.roped #arkan-btn .free { display: none; }
+  body.roped #arkan-btn .hold { display: block; }
+  body.screen-run.rope-ready #arkan-btn, body.screen-run.roped #arkan-btn { display: flex; }
+
+  /* управление на старте: две колонки */
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; margin: 14px 0 4px; text-align: left; }
+  .ctl-head { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ui-accent, #2de2e6); margin-bottom: 6px; }
+  .ctl-col:last-of-type .ctl-head { color: var(--ui-warm, #ffb347); }
+  .ctl-row { display: flex; align-items: center; gap: 8px; margin: 5px 0; color: #e3d8e8; font-size: 14px; }
+  .ctl-row .keys { display: inline-flex; gap: 3px; flex: none; }
+  .ctl-row b { font-weight: 700; }
+  .ctl-row b.up { color: #2de2e6; }
+  .ctl-row b.down { color: #ff3d6e; }
+  .ctl-wide { grid-column: 1 / -1; align-items: flex-start; }
+  .ctl-note { grid-column: 1 / -1; margin: 4px 0 0; font-size: 13px; line-height: 1.4; }
+  @media (max-height: 420px) { .ctl-note { display: none; } .ctl-row { margin: 3px 0; } }
+
+  #rotate-hint {
+    position: fixed; top: 28%; left: 50%; transform: translateX(-50%);
+    display: none; z-index: 6; pointer-events: none; align-items: center; gap: 12px;
+    padding: 10px 16px 10px 12px; border-radius: 6px; width: max-content; max-width: calc(100% - 24px);
+    box-shadow: 0 12px 30px rgba(0,0,0,.5);
+  }
+  #rotate-hint svg { width: 34px; height: 34px; flex: none; color: #2de2e6; }
+  #rotate-hint b { display: block; font-size: 16px; letter-spacing: .04em; }
+  #rotate-hint small { display: block; color: #a596ad; font-size: 13px; }
+  @media (orientation: portrait) and (max-width: 900px) { #rotate-hint { display: flex; } }
+</style>
+<link rel="stylesheet" href="./src/art/ui.css">
+</head>
+<body class="screen-start">
+<canvas id="game" aria-label="Игровое поле"></canvas>
+
+<div id="rotate-hint" role="status">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <rect x="7" y="2.5" width="10" height="17" rx="2"/><path d="M11 16.5h2"/>
+    <path d="M3.5 13.5a8.5 8.5 0 0 0 6 7.5"/><path d="M9.5 21l.2-2.8-2.6.6"/>
+  </svg>
+  <span><b>Поверни телефон</b><small>Боком видно дорогу дальше</small></span>
+</div>
+
+<!-- Подпись зависит от того, где машина: на земле ground, в прыжке air (body.airborne ставит main.js) -->
+<button id="brake-btn" class="pad" data-testid="brake-btn" aria-label="Тормоз">
+  <svg class="ground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg>
+  <svg class="air" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 13a7.5 7.5 0 1 1 15 0"/><path d="m16.2 10.6 3.3 2.6 2.6-3.3"/></svg>
+  <span class="ground">ТОРМОЗ</span>
+  <span class="air">НОС ВНИЗ</span>
+</button>
+<button id="gas-btn" class="pad" data-testid="gas-btn" aria-label="Газ">
+  <svg class="ground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>
+  <svg class="air" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 13a7.5 7.5 0 1 0-15 0"/><path d="m7.8 10.6-3.3 2.6-2.6-3.3"/></svg>
+  <span class="ground">ГАЗ</span>
+  <span class="air">НОС ВВЕРХ</span>
+</button>
+
+<!-- Радио: сверху по центру под полосой прогресса, на всех экранах -->
+<button id="radio-btn" type="button" data-testid="radio-btn" aria-label="Радио (M)" aria-pressed="true">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="M7 9 17 4"/><circle cx="15.5" cy="14.5" r="2.5"/><path d="M6.5 13h4M6.5 16h4"/></svg>
+  <span class="st">Радио</span><kbd>M</kbd>
+</button>
+
+<!-- Аркан: середина снизу. rope-ready: рядом точка зацепа, roped: висим (классы ставит main.js) -->
+<button id="arkan-btn" class="pad" data-testid="arkan-btn" aria-label="Аркан">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="15" cy="7" r="4"/><path d="M12.2 9.8 5 19"/><path d="M5 19c-1.5 0-2-1-1.5-2"/></svg>
+  <span class="free">АРКАН</span>
+  <span class="hold">ОТПУСТИТЬ</span>
+</button>
+
+<section id="screen-start" class="screen active" data-screen="start">
+  <a class="back" href="/">← Трекер</a>
+  <div class="panel">
+    <p class="eyebrow">Степь после катастрофы</p>
+    <h1>Неоновая степь</h1>
+    <p class="sub">Довези юрту в кузове багги через степь. На кочках груз слетает, топливо ограничено.</p>
+    <div class="controls" aria-label="Управление">
+      <div class="ctl-col">
+        <div class="ctl-head">На земле</div>
+        <div class="ctl-row"><span class="keys"><kbd>→</kbd><kbd>D</kbd></span><span>газ</span></div>
+        <div class="ctl-row"><span class="keys"><kbd>←</kbd><kbd>A</kbd></span><span>тормоз, задний ход</span></div>
+      </div>
+      <div class="ctl-col">
+        <div class="ctl-head">В прыжке</div>
+        <div class="ctl-row"><span class="keys"><kbd>→</kbd><kbd>D</kbd></span><span><b class="up">↺</b> нос вверх</span></div>
+        <div class="ctl-row"><span class="keys"><kbd>←</kbd><kbd>A</kbd></span><span><b class="down">↻</b> нос вниз</span></div>
+      </div>
+      <div class="ctl-row ctl-wide"><span class="keys"><kbd>Пробел</kbd><kbd>↑</kbd></span><span><b class="up">Аркан</b>: у бирюзового кольца (дрон над ямой, опора ЛЭП) зацепиться, газом раскачаться, нажать ещё раз, чтобы отпустить и перелететь</span></div>
+      <p class="ctl-note">На телефоне те же кнопки слева и справа, в прыжке их подпись меняется. Садись параллельно склону: индикатор над машиной зелёный.</p>
+    </div>
+    <div class="row">
+      <button class="primary" data-testid="start-btn" id="start-btn">В путь</button>
+      <button data-testid="start-garage-btn" id="start-garage-btn">Гараж</button>
+    </div>
+  </div>
+</section>
+
+<section id="screen-result" class="screen" data-screen="result">
+  <div class="panel">
+    <div class="reason" id="result-reason" data-testid="result-reason">Финиш!</div>
+    <p class="note" id="result-note"></p>
+    <div class="record" id="result-record" hidden>Новый рекорд</div>
+    <div class="stats">
+      <span>Дистанция</span><b id="result-distance">0 м</b>
+      <span>Груз довезён</span><b id="result-cargo" data-testid="result-cargo">0 из 0</b>
+      <span>Монеты</span><b id="result-coins" data-testid="result-coins" style="color:#2de2e6">0 (+0 ₸)</b>
+      <span>Награда</span><b id="result-reward">0 ₸</b>
+      <span>Рекорд</span><b id="result-best">0 м</b>
+      <span>Деньги</span><b id="result-money">0 ₸</b>
+    </div>
+    <div class="row">
+      <button data-testid="garage-btn" id="result-garage-btn">Гараж</button>
+      <button class="primary" data-testid="again-btn" id="again-btn">Ещё заезд</button>
+    </div>
+  </div>
+</section>
+
+<section id="screen-garage" class="screen" data-screen="garage">
+  <div class="panel">
+    <h2>Гараж</h2>
+    <div class="money">Деньги: <span id="garage-money">0</span> ₸</div>
+    <div id="upgrades"></div>
+    <div class="row">
+      <button class="primary" data-testid="go-btn" id="go-btn">В путь</button>
+    </div>
+    <div class="row">
+      <button class="ghost" data-testid="reset-btn" id="reset-btn">Сбросить прогресс</button>
+    </div>
+  </div>
+</section>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

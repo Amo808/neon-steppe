@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Неоновая степь: арт-витрина</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #07061a; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #card.art-card { position: fixed; left: 28px; top: 28px; width: 340px; }
+  .art-card .row { display: flex; justify-content: center; flex-wrap: wrap; }
+  .art-card p { margin: 6px 0; }
+  .tag { position: fixed; left: 14px; bottom: 10px; color: rgba(255,255,255,.45); font: 12px system-ui; }
+  @media (max-width: 900px), (max-height: 500px) {
+    #card.art-card { width: 280px; left: 14px; top: 14px; padding: 18px 18px 14px; }
+    .art-card h1 { font-size: 26px; }
+    .art-card .sub { font-size: 13px; }
+    .art-card .row { margin-top: 10px; gap: 8px; }
+  }
+</style>
+<link rel="stylesheet" href="./src/art/ui.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="art-card" id="card">
+  <h1>Неоновая степь</h1>
+  <p class="sub">Довези юрту через степь после катастрофы.</p>
+  <div class="row">
+    <button class="primary">В путь</button>
+    <button>Гараж</button>
+  </div>
+</div>
+<div class="tag">art-preview · ?t=секунды замораживает кадр · ?card=0 прячет карточку · ?zoom=3 крупный план машины</div>
+<script type="module">
+import * as A from './src/art/index.js';
+
+const qs = new URLSearchParams(location.search);
+const frozen = qs.has('t') ? Number(qs.get('t')) : null;
+if (qs.get('card') === '0') document.getElementById('card').style.display = 'none';
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let vw = 0, vh = 0;
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  vw = innerWidth; vh = innerHeight;
+  canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener('resize', () => { resize(); if (frozen != null) frame(frozen); });
+resize();
+
+const SPEED = 230;                      // px/с по миру
+const groundAt = (wx) => vh * 0.76 + 30 * Math.sin(wx / 310) + 12 * Math.sin(wx / 113 + 1) + 5 * Math.sin(wx / 47);
+const parts = A.createParticles(7);
+let lastT = null, lastCam = null, sparkT = 0, landT = 0;
+
+function frame(t) {
+  const sc = Math.max(0.72, Math.min(1.1, vw / 1024));
+  const G = A.CAR_GEOM;
+  const carX = 600 + t * SPEED;
+  const camX = carX - vw * 0.3;
+  const sx = (wx) => wx - camX;
+
+  // колёса на рельефе
+  const xr = carX + G.axleRear * sc, xf = carX + G.axleFront * sc;
+  const R = G.wheelR * sc;
+  const yr = groundAt(xr) - R, yf = groundAt(xf) - R;
+  const angle = Math.atan2(yf - yr, xf - xr);
+  const bounce = Math.sin(t * 7.3) * 1.5;
+  const mx = (sx(xr) + sx(xf)) / 2, my = (yr + yf) / 2 + bounce;
+  const car = {
+    x: mx + Math.sin(angle) * G.axleY * sc, y: my - Math.cos(angle) * G.axleY * sc, angle, scale: sc,
+    w1: { x: sx(xr), y: yr, a: (carX / R) },
+    w2: { x: sx(xf), y: yf, a: (carX / R) },
+    gas: true, brake: Math.sin(t * 0.7) > 0.85,
+  };
+
+  const dt = lastT == null ? 0 : Math.min(0.05, t - lastT);
+  if (lastCam != null) A.shiftParticles(parts, -(camX - lastCam), 0);
+  lastT = t; lastCam = camX;
+
+  const Z = Number(qs.get('zoom') || 1);
+  ctx.save();
+  if (Z !== 1) { ctx.translate(vw / 2, vh / 2); ctx.scale(Z, Z); ctx.translate(-car.x, -car.y + 20); }
+  A.drawSky(ctx, vw, vh, t);
+  A.drawParallax(ctx, camX, vw, vh, t);
+  // финишная арка каждые 2400 px мира
+  const archW = Math.floor((camX + vw + 300) / 2400) * 2400 + 1300;
+  if (sx(archW) > -300 && sx(archW) < vw + 300) A.drawFinishArch(ctx, sx(archW), groundAt(archW), sc, t);
+  A.drawGround(ctx, (x) => groundAt(x + camX), camX, vw, vh, t);
+
+  // ящики и упавший груз на дороге
+  for (let k = Math.floor(camX / 900) - 1; k <= Math.floor((camX + vw) / 900) + 1; k++) {
+    const wx = k * 900 + 520;
+    const s = 40 * sc;
+    A.drawCrate(ctx, { x: sx(wx), y: groundAt(wx) - s / 2 + 2, w: s, h: s, angle: 0.05, broken: k % 3 === 0 }, t);
+    const lx = k * 900 + 140;
+    A.drawCargo(ctx, k % 2 ? 'felt' : 'canister', { x: sx(lx), y: groundAt(lx) - 9 * sc, angle: 0.2, scale: sc, lost: true }, t);
+  }
+
+  A.drawCar(ctx, car, t);
+  // груз в кузове: места из config.CARGO в единицах корпуса (1 м = 42)
+  const put = (kind, lx, ly, da = 0) => {
+    const p = A.carToScreen(car, lx, ly);
+    A.drawCargo(ctx, kind, { x: p.x, y: p.y, angle: angle + da, scale: sc, fit: true }, t);
+  };
+  put('kerege', -46, -20.6);
+  put('felt', -60, -32, -0.03);
+  put('shanyrak', -36, -36, 0.1);
+  put('felt', -12, -26);
+  put('canister', 8, -25);
+
+  // эффекты
+  if (dt > 0) {
+    A.emitDust(parts, sx(xr) - R * 0.6, yr + R, SPEED);
+    sparkT += dt; landT += dt;
+    if (sparkT > 2.4) { sparkT = 0; A.emitSparks(parts, sx(xf) + R, yf + R * 0.6, 18); }
+    if (landT > 3.7) { landT = 0; A.emitLanding(parts, sx(xr), yr + R, 1); }
+    A.updateParticles(parts, dt);
+  } else if (frozen != null) {
+    // замороженный кадр: накопим частицы прогоном назад
+    for (let i = 0; i < 90; i++) {
+      A.emitDust(parts, sx(xr) - R * 0.6 - (90 - i) * SPEED / 60 * 0.15, yr + R, SPEED);
+      A.updateParticles(parts, 1 / 60);
+      A.shiftParticles(parts, -SPEED / 60 * 0.85, 0);
+    }
+    A.emitSparks(parts, sx(xf) + R, yf + R * 0.6, 18);
+    A.updateParticles(parts, 0.08);
+  }
+  A.drawParticles(ctx, parts);
+  ctx.restore();
+  A.drawPostFx(ctx, vw, vh, t);
+}
+
+if (frozen != null) frame(frozen);
+else {
+  const t0 = performance.now();
+  const loop = (now) => { frame((now - t0) / 1000); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+
+// Снимок: canvas + карточка (через SVG foreignObject), отправляется на локальный сервис сохранения
+window.__snap = async (name, endpoint = 'http://localhost:3601/save') => {
+  const out = document.createElement('canvas');
+  out.width = vw; out.height = vh;
+  const o = out.getContext('2d');
+  o.drawImage(canvas, 0, 0, vw, vh);
+  const card = document.getElementById('card');
+  if (card.style.display !== 'none') {
+    const css = await (await fetch('./src/art/ui.css')).text();
+    const pageCss = [...document.querySelectorAll('style')].map((s) => s.textContent).join('\n');
+    const html = `<div xmlns="http://www.w3.org/1999/xhtml" style="width:${vw}px;height:${vh}px;position:relative"><style>${(pageCss + '\n' + css).replace(/\/\*[\s\S]*?\*\//g, '')}</style>${card.outerHTML}</div>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${vw}" height="${vh}"><foreignObject width="100%" height="100%">${html}</foreignObject></svg>`;
+    const img = new Image();
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    await img.decode();
+    o.drawImage(img, 0, 0);
+  }
+  const data = out.toDataURL('image/png');
+  const r = await fetch(`${endpoint}?name=${encodeURIComponent(name)}`, { method: 'POST', body: data });
+  return r.status;
+};
+window.__frame = frame;
+</script>
+</body>
+</html>
